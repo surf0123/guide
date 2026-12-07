@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>주변 관광명소 안내</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>주변 관광명소 안내</h1>
+    <div class="actions">
+      <button id="startBtn" class="primary">내 위치로 시작</button>
+      <button id="demoBtn" class="ghost">데모 (경복궁)</button>
+    </div>
+    <p id="status" class="status">버튼을 눌러 위치와 나침반 권한을 허용해 주세요.</p>
+  </header>
+
+  <main>
+    <section class="panel position">
+      <div class="compass-wrap">
+        <svg id="compass" class="compass" viewBox="-100 -100 200 200" aria-label="나침반">
+          <circle r="92" class="ring" />
+          <g id="dial">
+            <g class="ticks"></g>
+            <text y="-66" class="dir n">N</text>
+            <text x="68" y="6" class="dir">E</text>
+            <text y="78" class="dir">S</text>
+            <text x="-68" y="6" class="dir">W</text>
+          </g>
+          <polygon points="0,-58 9,-10 0,-18 -9,-10" class="needle" />
+          <circle r="5" class="hub" />
+        </svg>
+      </div>
+      <dl class="readout">
+        <div><dt>위도</dt><dd id="lat">-</dd></div>
+        <div><dt>경도</dt><dd id="lon">-</dd></div>
+        <div><dt>정확도</dt><dd id="acc">-</dd></div>
+        <div><dt>방향</dt><dd id="heading">-</dd></div>
+      </dl>
+      <p id="headingSrc" class="hint"></p>
+    </section>
+
+    <section id="directions" class="directions">
+      <article class="dircard" data-dir="N"><h2><span class="badge">북</span> 북쪽</h2><div class="list empty">위치를 확인하면 표시됩니다.</div></article>
+      <article class="dircard" data-dir="E"><h2><span class="badge">동</span> 동쪽</h2><div class="list empty">위치를 확인하면 표시됩니다.</div></article>
+      <article class="dircard" data-dir="S"><h2><span class="badge">남</span> 남쪽</h2><div class="list empty">위치를 확인하면 표시됩니다.</div></article>
+      <article class="dircard" data-dir="W"><h2><span class="badge">서</span> 서쪽</h2><div class="list empty">위치를 확인하면 표시됩니다.</div></article>
+    </section>
+  </main>
+
+  <footer class="foot">관광지 정보 출처: 한국어 위키백과 (CC BY-SA)</footer>
+  <script src="app.js"></script>
+</body>
+</html>

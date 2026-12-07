@@ -1,0 +1,9 @@
+{
+  "name": "주변 관광명소 안내",
+  "short_name": "관광안내",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f766e",
+  "lang": "ko"
+}
