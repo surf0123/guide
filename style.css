@@ -68,3 +68,12 @@ main { padding: 12px; max-width: 720px; margin: 0 auto; }
 .skeleton { height: 14px; background: linear-gradient(90deg,#eef2f7,#e2e8f0,#eef2f7); border-radius: 6px; margin: 6px 0; animation: sh 1.2s infinite; background-size: 200% 100%; }
 @keyframes sh { to { background-position: -200% 0; } }
 .foot { text-align: center; font-size: .75rem; color: var(--muted); padding: 16px; }
+
+/* 근거리 100m */
+.nearby { margin-top: 12px; }
+.nearby h2 { margin: 0 0 4px; font-size: 1rem; }
+.nearby .hint { margin: 0 0 8px; }
+.poi-type { font-size: .78rem; color: var(--muted); margin-top: 2px; }
+.poi-extra { margin: 2px 0 4px; font-size: .8rem; color: var(--muted); line-height: 1.5; }
+.poi.near .rel { color: var(--accent); font-weight: 700; }
+.poi.near.ahead { background: #f0fdfa; border-radius: 10px; padding-left: 8px; padding-right: 8px; }
