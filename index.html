@@ -43,6 +43,15 @@
       <p id="headingSrc" class="hint"></p>
     </section>
 
+    <section id="mapBox" class="panel mapbox" hidden>
+      <div class="map-head">
+        <h2>🗺️ 지도</h2>
+        <button id="recenterBtn" class="small">내 위치로</button>
+      </div>
+      <div id="map"></div>
+      <p id="mapSrc" class="hint"></p>
+    </section>
+
     <section class="panel nearby">
       <h2>📍 지금 바로 주변 (반경 100m)</h2>
       <p class="hint">화살표와 "정면·오른쪽·왼쪽·뒤쪽"은 휴대폰이 향한 방향 기준입니다.</p>
@@ -57,7 +66,7 @@
     </section>
   </main>
 
-  <footer class="foot">관광지 정보 출처: 한국어 위키백과 (CC BY-SA), 주변 건물: © OpenStreetMap 기여자 (ODbL)</footer>
+  <footer class="foot">관광지 정보 출처: 한국어 위키백과 (CC BY-SA), 주변 건물: © OpenStreetMap 기여자 (ODbL), 지도: 국내 NAVER Maps / 해외 OpenStreetMap</footer>
   <script src="app.js"></script>
 </body>
 </html>

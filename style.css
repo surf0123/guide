@@ -77,3 +77,25 @@ main { padding: 12px; max-width: 720px; margin: 0 auto; }
 .poi-extra { margin: 2px 0 4px; font-size: .8rem; color: var(--muted); line-height: 1.5; }
 .poi.near .rel { color: var(--accent); font-weight: 700; }
 .poi.near.ahead { background: #f0fdfa; border-radius: 10px; padding-left: 8px; padding-right: 8px; }
+
+/* 지도 */
+.mapbox { margin-top: 12px; }
+.map-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.map-head h2 { margin: 0; font-size: 1rem; }
+button.small { padding: 6px 10px; font-size: .8rem; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+#map { width: 100%; height: 300px; border-radius: 10px; overflow: hidden; background: #e2e8f0; }
+.mapbox .hint { margin-top: 6px; }
+.mk-me { width: 28px; height: 28px; transition: transform .2s linear; }
+.mk-me svg { width: 28px; height: 28px; fill: #2563eb; stroke: #fff; stroke-width: 1.5; filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); }
+.mk-me .dot { display: none; }
+.mk-me.no-heading .dot { display: block; }
+.mk-me.no-heading .arr { display: none; }
+.mk { white-space: nowrap; cursor: pointer; }
+.mk.poi { display: inline-block; padding: 2px 7px 2px 18px; position: relative; font-size: 11px; font-weight: 700;
+  color: var(--ink); background: rgba(255,255,255,.92); border-radius: 99px; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.mk.poi::before { content: ""; position: absolute; left: 4px; top: 50%; width: 10px; height: 10px; margin-top: -5px;
+  border-radius: 50%; background: var(--accent); }
+.mk.near { width: 12px; height: 12px; border-radius: 50%; background: #f59e0b; border: 2px solid #fff; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+.poi-links { display: flex; gap: 12px; }
+.poi-link.naver { color: #03a94d; font-weight: 600; }
+.poi.flash { background: #fef9c3; transition: background .3s; }

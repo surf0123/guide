@@ -17,6 +17,8 @@
     nearRefetch: 30,        // m, 이 거리 이상 이동하면 근거리 다시 검색
     nearMax: 8,             // 근거리 표시 개수
     overpass: ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'],
+    // 네이버 클라우드 플랫폼 Maps 애플리케이션의 Client ID(ncpKeyId). 비어 있으면 국내에서도 OpenStreetMap으로 표시
+    naverMapKeyId: '',
   };
 
   const DIRS = {
@@ -51,6 +53,7 @@
     start: $('#startBtn'), demo: $('#demoBtn'), status: $('#status'),
     lat: $('#lat'), lon: $('#lon'), acc: $('#acc'), heading: $('#heading'),
     headingSrc: $('#headingSrc'), dial: $('#dial'), compass: $('#compass'),
+    mapBox: $('#mapBox'), mapSrc: $('#mapSrc'), recenter: $('#recenterBtn'),
   };
 
   /* ---------- 유틸 ---------- */
@@ -139,6 +142,7 @@
     }
     recomputeGeometry();
     renderArrows();
+    updateMap();
   }
 
   /* ---------- 방향(나침반) ---------- */
@@ -217,6 +221,7 @@
     const facing = dirOf(h);
     document.querySelectorAll('.dircard').forEach((c) => c.classList.toggle('facing', c.dataset.dir === facing));
     renderArrows();
+    renderMapHeading();
   }
 
   /* ---------- 관광명소 검색 ---------- */
@@ -367,10 +372,11 @@
             <span class="poi-meta"><span class="poi-dist">${fmtDist(p.dist)}</span> · ${compassName(p.bearing)}</span>
           </div>
           <p class="poi-desc">${esc(p.extract || p.description || '안내 정보가 없습니다.')}</p>
-          <a class="poi-link" href="${esc(p.url)}" target="_blank" rel="noopener">자세히 보기 ›</a>
+          <div class="poi-links"><a class="poi-link" href="${esc(p.url)}" target="_blank" rel="noopener">자세히 보기 ›</a>${naverLink(p.title, p.lat, p.lon)}</div>
         </div>`).join('');
     }
     renderArrows();
+    updateMap();
   }
 
   // 각 명소 옆 화살표: 휴대폰이 향한 방향 기준 상대 방향(방향 정보가 없으면 북쪽 기준)
@@ -565,10 +571,11 @@
           </div>
           <div class="poi-type">${esc(p.type)} · <span class="poi-dist">${fmtDist(p.dist)}</span> · ${compassName(p.bearing)}</div>
           ${p.intro.map((x, i) => `<p class="${i ? 'poi-extra' : 'poi-desc'}">${esc(x)}</p>`).join('')}
-          ${/^https?:\/\//.test(link) ? `<a class="poi-link" href="${esc(link)}" target="_blank" rel="noopener">자세히 보기 ›</a>` : ''}
+          <div class="poi-links">${/^https?:\/\//.test(link) ? `<a class="poi-link" href="${esc(link)}" target="_blank" rel="noopener">자세히 보기 ›</a>` : ''}${naverLink(p.name, p.lat, p.lon)}</div>
         </div>`;
     }).join('');
     renderArrows();
+    updateMap();
   }
 
   function drawTicks() {
@@ -583,6 +590,180 @@
     }
     g.innerHTML = s;
   }
+
+  /* ---------- 지도: 국내는 네이버 지도, 해외(또는 키 없음)는 OpenStreetMap(Leaflet) ---------- */
+  const inKorea = (p) => p.lat > 33 && p.lat < 38.9 && p.lon > 124.5 && p.lon < 132;
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src; s.async = true;
+      s.onload = resolve; s.onerror = () => reject(new Error(`load failed: ${src}`));
+      document.head.appendChild(s);
+    });
+  }
+  function loadCss(href) {
+    if (document.querySelector(`link[href="${href}"]`)) return;
+    const l = document.createElement('link');
+    l.rel = 'stylesheet'; l.href = href;
+    document.head.appendChild(l);
+  }
+
+  const ME_HTML = '<div class="mk-me"><svg viewBox="-12 -12 24 24"><circle class="dot" r="7"/><path class="arr" d="M0,-10 L7,8 L0,4 L-7,8 Z"/></svg></div>';
+  const poiHtml = (p) => `<div class="mk ${p.kind}" title="${esc(p.label)}">${p.kind === 'near' ? '' : esc(p.label.slice(0, 12))}</div>`;
+
+  // 공통 인터페이스: init(center) / setMe(pos) / setItems(items) / center(pos)
+  const NaverProvider = {
+    name: 'naver',
+    async load() {
+      if (!CONFIG.naverMapKeyId) throw new Error('no key');
+      if (window.naver && window.naver.maps) return;
+      // 키 인증 실패(미등록 도메인 등)는 스크립트 로드 후 이 전역 콜백으로 알려짐 → OSM으로 대체
+      window.navermap_authFailure = () => {
+        mapView.failedNaver = true;
+        if (mapView.provider === NaverProvider) { mapView.provider = null; updateMap({ recenter: true }); }
+      };
+      await loadScript(`https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(CONFIG.naverMapKeyId)}`);
+      if (!(window.naver && window.naver.maps)) throw new Error('naver not ready');
+    },
+    init(c) {
+      const n = window.naver.maps;
+      this.n = n;
+      this.map = new n.Map('map', {
+        center: new n.LatLng(c.lat, c.lon), zoom: 15,
+        zoomControl: true, zoomControlOptions: { position: n.Position.TOP_RIGHT },
+        mapDataControl: false, scaleControl: true,
+      });
+      this.markers = [];
+    },
+    setMe(pos) {
+      const ll = new this.n.LatLng(pos.lat, pos.lon);
+      if (!this.me) {
+        this.me = new this.n.Marker({ position: ll, map: this.map, zIndex: 1000,
+          icon: { content: ME_HTML, anchor: new this.n.Point(14, 14) } });
+      } else this.me.setPosition(ll);
+    },
+    setItems(items) {
+      this.markers.forEach((m) => m.setMap(null));
+      this.markers = items.map((p) => {
+        const m = new this.n.Marker({ position: new this.n.LatLng(p.lat, p.lon), map: this.map, title: p.label,
+          icon: { content: poiHtml(p), anchor: new this.n.Point(p.kind === 'near' ? 6 : 8, p.kind === 'near' ? 6 : 8) } });
+        this.n.Event.addListener(m, 'click', () => focusCard(p.key));
+        return m;
+      });
+    },
+    center(pos) { this.map.panTo(new this.n.LatLng(pos.lat, pos.lon)); },
+    meNode() { return this.me && this.me.getElement && this.me.getElement(); },
+  };
+
+  const LeafletProvider = {
+    name: 'osm',
+    async load() {
+      if (window.L) return;
+      loadCss('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css');
+      await loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js');
+    },
+    init(c) {
+      const L = window.L;
+      this.map = L.map('map', { zoomControl: true }).setView([c.lat, c.lon], 15);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19, attribution: '© OpenStreetMap 기여자',
+      }).addTo(this.map);
+      this.layer = L.layerGroup().addTo(this.map);
+    },
+    setMe(pos) {
+      const L = window.L;
+      if (!this.me) {
+        this.me = L.marker([pos.lat, pos.lon], { zIndexOffset: 1000,
+          icon: L.divIcon({ html: ME_HTML, className: '', iconSize: [28, 28], iconAnchor: [14, 14] }) }).addTo(this.map);
+      } else this.me.setLatLng([pos.lat, pos.lon]);
+    },
+    setItems(items) {
+      const L = window.L;
+      this.layer.clearLayers();
+      items.forEach((p) => {
+        L.marker([p.lat, p.lon], { title: p.label,
+          icon: L.divIcon({ html: poiHtml(p), className: '', iconSize: null, iconAnchor: p.kind === 'near' ? [6, 6] : [8, 8] }) })
+          .on('click', () => focusCard(p.key)).addTo(this.layer);
+      });
+    },
+    center(pos) { this.map.panTo([pos.lat, pos.lon]); },
+    meNode() { return this.me && this.me.getElement(); },
+  };
+
+  const mapView = { provider: null, loading: null, failedNaver: false };
+
+  function mapItems() {
+    return [
+      ...state.pois.map((p) => ({ key: `w${p.id}`, lat: p.lat, lon: p.lon, label: p.title, kind: 'poi' })),
+      ...state.nearby.map((p) => ({ key: p.key, lat: p.lat, lon: p.lon, label: p.name, kind: 'near' })),
+    ].filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon));
+  }
+
+  async function ensureMap(pos) {
+    const want = inKorea(pos) && CONFIG.naverMapKeyId && !mapView.failedNaver ? NaverProvider : LeafletProvider;
+    if (mapView.provider === want) return want;
+    if (mapView.loading) return mapView.loading;
+    mapView.loading = (async () => {
+      const box = document.getElementById('map');
+      try {
+        await want.load();
+        // 공급자 전환 시 이전 지도를 지우고 새 컨테이너에서 시작
+        const fresh = document.createElement('div');
+        fresh.id = 'map';
+        box.replaceWith(fresh);
+        want.me = null;
+        want.init(pos);
+        mapView.provider = want;
+      } catch (e) {
+        if (want === NaverProvider) { mapView.failedNaver = true; mapView.loading = null; return ensureMap(pos); }
+        el.mapSrc.textContent = '지도를 불러오지 못했습니다.';
+        throw e;
+      } finally { mapView.loading = null; }
+      el.mapSrc.textContent = want === NaverProvider
+        ? '지도: 네이버 지도 (국내)'
+        : (inKorea(pos) && mapView.failedNaver
+          ? '지도: OpenStreetMap (네이버 지도 인증 실패로 대체 표시)'
+          : '지도: OpenStreetMap');
+      return want;
+    })();
+    return mapView.loading;
+  }
+
+  // 위치·명소가 바뀌면 지도 갱신
+  async function updateMap({ recenter = false } = {}) {
+    if (!state.pos) return;
+    el.mapBox.hidden = false;
+    let pv;
+    try { pv = await ensureMap(state.pos); } catch (_) { return; }
+    const first = !pv.me;
+    pv.setMe(state.pos);
+    pv.setItems(mapItems());
+    if (first || recenter) pv.center(state.pos);
+    renderMapHeading();
+  }
+
+  function renderMapHeading() {
+    const pv = mapView.provider;
+    const node = pv && pv.meNode && pv.meNode();
+    const me = node && node.querySelector('.mk-me');
+    if (!me) return;
+    me.classList.toggle('no-heading', state.heading === null);
+    me.style.transform = `rotate(${state.heading || 0}deg)`;
+  }
+
+  function focusCard(key) {
+    const node = document.querySelector(`.poi[data-key="${CSS.escape(key)}"]`);
+    if (!node) return;
+    node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    node.classList.add('flash');
+    setTimeout(() => node.classList.remove('flash'), 1500);
+  }
+
+  // 국내 장소는 네이버 지도 앱/웹에서 바로 열 수 있도록 링크 제공
+  const naverLink = (name, lat, lon) => (inKorea({ lat, lon })
+    ? `<a class="poi-link naver" href="https://map.naver.com/p/search/${encodeURIComponent(name)}?c=${lon},${lat},17,0,0,0,dh" target="_blank" rel="noopener">네이버 지도 ›</a>`
+    : '');
 
   /* ---------- 시작 ---------- */
   el.start.addEventListener('click', () => {
@@ -600,7 +781,10 @@
     if (state.heading === null) setHeading(0, true);
     updatePosition({ lat: CONFIG.demo.lat, lon: CONFIG.demo.lon, acc: null });
     setStatus(`데모: ${CONFIG.demo.name} 위치로 실행합니다.`);
+    updateMap({ recenter: true });
   });
+
+  el.recenter.addEventListener('click', () => updateMap({ recenter: true }));
 
   // 나침반 센서가 없는 기기(PC 등)에서 데모할 때: 나침반을 누르면 90°씩 회전
   el.compass.addEventListener('click', () => {
