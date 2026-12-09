@@ -18,7 +18,7 @@
     nearMax: 8,             // 근거리 표시 개수
     overpass: ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'],
     // 네이버 클라우드 플랫폼 Maps 애플리케이션의 Client ID(ncpKeyId). 비어 있으면 국내에서도 OpenStreetMap으로 표시
-    naverMapKeyId: '',
+    naverMapKeyId: 'tzdh9633v0',
   };
 
   const DIRS = {
